@@ -175,6 +175,26 @@ def text_line(line):
     return clean("".join(span["text"] for span in line["spans"])).strip()
 
 
+def join_bullets(lines):
+    """Some PDF writers emit list markers separately after all the item text."""
+    markers = [line for line in lines if text_line(line) in {"•", "▪", "◦"}]
+    if not markers:
+        return lines
+    consumed = set()
+    for marker in markers:
+        right = marker["bbox"][2]
+        top = marker["bbox"][1]
+        match = next((line for line in lines if abs(line["bbox"][1] - top) < 1.5
+                      and -.5 <= line["bbox"][0] - right <= 12 and line is not marker), None)
+        if match:
+            spans = marker["spans"]
+            spans[-1]["text"] = spans[-1]["text"].rstrip() + " "
+            match["spans"] = spans + match["spans"]
+            match["bbox"] = tuple(fitz.Rect(marker["bbox"]) | fitz.Rect(match["bbox"]))
+            consumed.add(id(marker))
+    return [line for line in lines if id(line) not in consumed]
+
+
 def page_parts(page):
     """Order tables, text and pictures in reading order; do not emit table text twice."""
     tables = page.find_tables().tables
@@ -189,6 +209,7 @@ def page_parts(page):
             if not any((r.tl + r.br) * 0.5 in box for box in table_boxes) and text_line(line):
                 lines.append(line)
         if lines:
+            lines = join_bullets(lines)
             box = fitz.Rect(lines[0]["bbox"])
             for line in lines[1:]:
                 box |= fitz.Rect(line["bbox"])
@@ -339,8 +360,8 @@ def pdf_to_markdown(document, result):
                     stream.write("\n")
                 else:
                     for line in data:
-                        value = text_line(line)
-                        sizes = [span["size"] for span in line["spans"]]
+                        value = re.sub(r"^[•▪◦]\s*", "- ", text_line(line))
+                        sizes = [round(span["size"], 2) for span in line["spans"]]
                         prefix = "# " if min(sizes) >= 22 else "## " if min(sizes) >= 17 else ""
                         stream.write(prefix + value + "\n")
                     stream.write("\n")

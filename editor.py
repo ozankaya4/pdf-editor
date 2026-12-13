@@ -32,7 +32,13 @@ def inventory(page):
                     if span["text"].strip():
                         add(f"t{block['number']}-{n}-{j}", "text", span["bbox"],
                             {**span, "dir": line["dir"]}, text=span["text"], size=span["size"],
-                            color=f"#{span['color'] & 0xffffff:06x}")
+                            color=f"#{span['color'] & 0xffffff:06x}",
+                            baseline=span["origin"][1]-span["bbox"][1],
+                            originX=span["origin"][0]-span["bbox"][0],
+                            angle=math.degrees(math.atan2(line["dir"][1], line["dir"][0])),
+                            bold=bool(span["flags"] & 16), italic=bool(span["flags"] & 2),
+                            family="monospace" if span["flags"] & 8 else
+                                   "serif" if span["flags"] & 4 else "Arial, sans-serif")
     for i, draw in enumerate(page.get_drawings()):
         rect = pdf.Rect(draw["rect"])
         pad = max(.7, (draw.get("width") or 0) * .5)
@@ -102,17 +108,22 @@ def insert_text(page, dest, item, original):
                     continue
     direction = source.get("dir", (1,0))
     angle = math.degrees(math.atan2(-direction[1], direction[0]))
+    # The browser measures new text at its current point size. A longer replacement
+    # grows its selection rectangle without also stretching the text on export.
+    natural_w = number(item.get("naturalW", original[2].width if original else dest.width), .01, 100000000)
+    natural_h = number(item.get("naturalH", original[2].height if original else dest.height), .01, 100000000)
+    sx, sy = dest.width/natural_w, dest.height/natural_h
     if original:
-        anchor = pdf.Point(source["origin"]) * transform(original[2], dest)
+        offset = pdf.Point(source["origin"]) - original[2].tl
+        if "naturalH" in item:
+            offset.y *= size / source["size"]
     else:
-        anchor = dest.tl + pdf.Point(0, min(size, dest.height*.85))
-    matrix = pdf.Matrix(angle)
-    if original:
-        before = original[2]
-        matrix = matrix * pdf.Matrix(dest.width / before.width, dest.height / before.height)
+        offset = pdf.Point(0, min(size, natural_h*.85))
+    anchor = dest.tl + pdf.Point(offset.x*sx, offset.y*sy)
+    matrix = pdf.Matrix(angle) * pdf.Matrix(sx, sy)
     lines = text.splitlines() or [text]
     for i, line in enumerate(lines):
-        point = anchor + pdf.Point(-direction[1], direction[0]) * (1.2*size*i)
+        point = anchor + pdf.Point(-direction[1]*sx, direction[0]*sy) * (1.2*size*i)
         page.insert_text(point, line, fontsize=size, fontname=font_name, fontfile=path, color=rgb,
                          morph=(point, matrix))
 

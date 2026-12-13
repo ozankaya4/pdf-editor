@@ -85,6 +85,13 @@ class ConversionTests(unittest.TestCase):
             with fitz.open(self.run_tool(label + "-to-pdf", source)) as doc:
                 self.assertIn("Yillik Rapor", " ".join(p.get_text() for p in doc))
 
+    def test_markdown_round_trip(self):
+        md = self.root / "yetkiler.md"
+        md.write_text("# Yetkiler\n\n- Yönetici\n- Üye\n", encoding="utf-8")
+        converted = self.run_tool("markdown-to-pdf", md)
+        exported = self.run_tool("pdf-to-markdown", converted).read_text(encoding="utf-8")
+        self.assertEqual(exported.strip(), "# Yetkiler\n\n- Yönetici\n- Üye")
+
     def test_markup_imports(self):
         html = self.root / "kaynak.html"
         html.write_text('<meta charset=utf-8><h1>Çağdaş belge</h1><img src="file:///etc/passwd">')

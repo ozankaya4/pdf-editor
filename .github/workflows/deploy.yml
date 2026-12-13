@@ -19,6 +19,7 @@ jobs:
         run: docker run --rm --network none --read-only --tmpfs /tmp:rw,size=1g,mode=1777 pdf-editor:test python -m unittest discover -s tests -v
       - name: Check browser scripts
         run: |
+          node --check web/download.js
           node --check web/app.js
           node --check web/editor.js
           node --check web/account.js

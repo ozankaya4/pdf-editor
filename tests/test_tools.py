@@ -4,6 +4,7 @@ import json
 import unittest
 import zipfile
 
+from werkzeug.http import parse_options_header
 from PIL import Image
 import pymupdf as pdf
 from pypdf import PdfReader
@@ -42,6 +43,26 @@ class ToolsTest(unittest.TestCase):
         result = r.json if action == "page" else r.data
         r.close()
         return result
+
+    def test_download_names_match_the_generated_format(self):
+        cases = [
+            ("markdown-to-pdf", "yetkiler.md", b"# Yetkiler", "yetkiler.pdf", "application/pdf"),
+            ("pdf-to-markdown", "İzinler.v2.PDF", self.sample, "İzinler.v2.md", "text/markdown"),
+            ("pdf-to-jpg", "Rapor 2026.pdf", self.sample, "Rapor 2026.zip", "application/zip"),
+            ("rotate", "taslak.pdf", self.sample, "taslak.pdf", "application/pdf"),
+        ]
+        for tool, name, raw, expected, mime in cases:
+            with self.subTest(tool=tool), self.client.post("/api/process/" + tool, data={
+                "files": (io.BytesIO(raw), name)
+            }) as response:
+                self.assertEqual(response.status_code, 200)
+                disposition, params = parse_options_header(response.headers["Content-Disposition"])
+                self.assertEqual(disposition, "attachment")
+                self.assertEqual(params["filename"], expected)
+                self.assertEqual(response.mimetype, mime)
+                if mime == "application/pdf":
+                    self.assertTrue(response.data.startswith(b"%PDF-"))
+                    self.assertGreater(len(PdfReader(io.BytesIO(response.data)).pages), 0)
 
     def test_merge_split_rotate_crop(self):
         sources = [(self.sample, "a.pdf"), (self.sample, "b.pdf")]

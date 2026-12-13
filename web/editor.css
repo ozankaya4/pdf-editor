@@ -46,7 +46,16 @@
 .pe-grip::after { content:''; position:absolute; inset:-6px; }
 .pe-tile, .pe-draft-image, .pe-draft-text { display: block; width: 100%; height: 100%; pointer-events: none; }
 .pe-draft-image { object-fit: fill; }
-.pe-draft-text { overflow: hidden; white-space: pre-wrap; line-height: 1.12; font-family: Arial, sans-serif; }
+.pe-draft-text { position: absolute; width: max-content; height: auto; white-space: pre; line-height: 1.2; transform-origin: 0 .94em; }
+.pe-overlays { clip-path: inset(-9px); }
+.pe-target[data-type=field] .pe-draft-text { max-width: 100%; overflow: hidden; }
+.pe-header .pe-btn-group { flex-shrink: 0; }
+@media (max-width: 480px) {
+  .pe-header { gap: 5px; padding-inline: 8px; }
+  .pe-header .pe-btn { padding-inline: 7px; font-size: .8rem; }
+  .pe-title-side { gap: 6px; }
+  .pe-heading strong { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .pe-panel { overflow-y: auto; min-width: 0; padding: 20px; border-left: 1px solid #d9e1d9; background: white; }
 .pe-panel h3, .pe-sign h3 { color: #203629; font-size: 1rem; font-weight: 650; line-height: 1.4; margin: 0 0 16px; }
 .pe-empty { color: #5a6a60; display: flex; gap: 9px; align-items: start; }
@@ -81,3 +90,12 @@
 @media (max-width: 420px) { .pe-toolbar { gap: 8px; } .pe-toolbar .pe-btn-group { gap: 2px; } .pe-toolbar .pe-btn { padding: 6px; gap: 4px; } .pe-history .pe-btn { min-width: 31px; } }
 .pe-objects { width: 100%; min-width: 0; color: #263d31; background: white; border: 1px solid #cfd9d1; border-radius: 6px; padding: 8px; font-family: inherit; font-size: .9rem; line-height: 1.35; margin-bottom: 14px; }
 .pe-target[data-type=drawing] { z-index: 0; } .pe-target[data-type=image] { z-index: 1; } .pe-target[data-type=text], .pe-target[data-type=field] { z-index: 2; } .pe-target.pe-selected { z-index: 3; }
+
+@media (max-width: 450px) {
+  .pe-toolbar .pe-btn-group:first-child .pe-btn { flex-direction: column; font-size: .75rem; border: 0; padding: 3px 6px; }
+  .pe-toolbar .pe-btn-group:first-child { flex: 1; justify-content: space-around; }
+  .pe-toolbar .pe-history .pe-btn { min-width: 32px; }
+}
+@media (pointer: coarse) {
+  .pe-target:not(.pe-selected) { touch-action: pan-x pan-y pinch-zoom; }
+}

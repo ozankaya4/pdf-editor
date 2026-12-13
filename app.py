@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import subprocess
@@ -154,4 +155,8 @@ def process_upload(tool, editing):
         if tool == "editor-page":
             return jsonify(payload)
         output = directory / payload["name"]
-        return send_file(output, as_attachment=True, download_name=output.name, conditional=False, etag=False)
+        # Never use the client filename as a filesystem path.
+        source = (uploads[0].filename or "").replace("\\", "/").split("/")[-1]
+        stem = re.sub(r"[\x00-\x1f\x7f]", "", Path(source).stem).strip() or "belge"
+        return send_file(output, as_attachment=True, download_name=stem + output.suffix,
+                         conditional=False, etag=False)

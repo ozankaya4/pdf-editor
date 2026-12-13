@@ -117,7 +117,8 @@ body:has(dialog[open]){overflow:hidden}
 .form-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #form-status{border-radius:8px;background:#eaf1e6;color:#37573b;display:flex;align-items:center;gap:8px;padding:10px;font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
 #form-status.error{color:#833b26;background:#f7eae4}
-#form-status a{font-weight:610}
+#form-status a{font-weight:610;flex:none;margin-left:auto}
+.result-name{min-width:0;overflow-wrap:anywhere}
 .spinner{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
 @keyframes spin{to{transform:rotate(1turn)}}
 #scan-actions{margin-top:9px}

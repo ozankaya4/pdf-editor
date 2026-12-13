@@ -1,3 +1,5 @@
+import {readDownload} from './download.js';
+
 const $ = (selector) => document.querySelector(selector);
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -343,12 +345,6 @@ async function post(path,form,signal) {
   try{const result=await res.json();if(typeof result.error==='string')message=result.error;}catch{/* Proxy responses may be plain text. */}
   throw new Error(message);
 }
-function nameFromResponse(res) {
-  const header=res.headers.get('Content-Disposition')||'';
-  const encoded=header.match(/filename\*=UTF-8''([^;]+)/i);
-  if(encoded)try{return decodeURIComponent(encoded[1]);}catch{/* Fall back to the ASCII filename. */}
-  return header.match(/filename="([^"]+)"/i)?.[1] || header.match(/filename=([^;]+)/i)?.[1] || 'sonuc.pdf';
-}
 function panelButton(symbol,label) {
   const btn=el('button','icon-button'); btn.type='button';btn.title=label;btn.setAttribute('aria-label',label);btn.append(icon(symbol));return btn;
 }
@@ -429,11 +425,14 @@ $('#tool-form').addEventListener('submit',async e=>{
     form.append('options',JSON.stringify(options));
     status('Belgeniz işleniyor…',false,true);
     const response=await post('/api/process/'+endpoint,form,controller.signal);
-    const blob=await response.blob();
+    const {blob,name}=await readDownload(response,files[0],endpoint);
     if(controller.signal.aborted)return;
     downloadUrl=URL.createObjectURL(blob);
-    const link=el('a','','Yeniden indir');link.href=downloadUrl;link.download=nameFromResponse(response);
-    status('Dosyanız hazır.');$('#form-status').append(link);link.click();
+    const link=el('a','','Yeniden indir');link.href=downloadUrl;link.download=name;
+    status('');
+    $('#form-status').append(el('span','result-name',name),link);
+    setBusy(false);
+    link.click();
   }catch(error){if(!controller.signal.aborted&&error.name!=='AbortError')status(error.message||'İşlem tamamlanamadı.',true);}
   finally{if(operation===controller){operation=null;setBusy(false);}}
 });

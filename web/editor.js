@@ -1,3 +1,4 @@
+import {PageStack} from './pages.js';
 import {readDownload} from './download.js';
 
 const icons = {
@@ -147,14 +148,11 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
   const status = el('div','pe-status');
   status.setAttribute('role','status');
   let busy = false, disposed = false, page = 0, doc = null, selected = null, zoom = 100;
-  let changes = new Map(), baked = new Map(), undoStack = [], redoStack = [], sequence = 0;
+  let changes = new Map(), undoStack = [], redoStack = [], sequence = 0;
   let request, gesture = null, saveRequest, previewRequest;
   let typingGroup = null;
-  const pages = new Map();
+  let stack=null;
   const measure = document.createElement('canvas').getContext('2d');
-  const targets = new Map();
-  const covers = new Map();
-  let originals = new Map();
   let password = options.password || '';
   let lastDownload = changes;
   const historyLimit = 60;
@@ -168,7 +166,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
   }
   function dispose() {
     disposed = true;
-    pages.clear();
+    stack?.dispose();
     request?.abort(); previewRequest?.abort(); saveRequest?.abort();
     resizeObserver.disconnect();
     root.remove();
@@ -208,7 +206,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
   pageInput.setAttribute('aria-label','Sayfaya git');
   pageInput.addEventListener('change',()=>{
     const n=Number(pageInput.value);
-    if (doc && Number.isInteger(n) && n>=1 && n<=doc.pages) loadPage(n-1);
+    if (stack && Number.isInteger(n) && n>=1 && n<=stack.slots.length) loadPage(n-1);
     else pageInput.value=page+1;
   });
   const total = el('span','', '/ …');
@@ -218,13 +216,13 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
   const less = button('Uzaklaştır','minus',()=>scale(-25),true);
   const more = button('Yakınlaştır','plus',()=>scale(25),true);
   zoomer.append(less,zoomText,more);
-  bar.append(navigator,zoomer);
+  const layout=el('select','pe-layout');
+  layout.setAttribute('aria-label','Sayfa görünümü');
+  layout.add(new Option('Sürekli','continuous'));
+  layout.add(new Option('Tek sayfa','single'));
+  layout.addEventListener('change',()=>stack?.setMode(layout.value==='continuous'));
+  bar.append(navigator,layout,zoomer);
   const viewport = el('div','pe-viewport');
-  const sheet = el('div','pe-sheet');
-  let bitmap = el('img','pe-bitmap');
-  bitmap.alt='PDF sayfası'; bitmap.draggable=false;
-  const overlays = el('div','pe-overlays');
-  sheet.append(bitmap,overlays); viewport.append(sheet);
   stageArea.append(bar,viewport);
   const panel = el('aside','pe-panel');
   const picker = el('input');
@@ -247,13 +245,17 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
   body.append(stageArea,panel);
   root.append(top,tools,status,body,picker);
   container.replaceChildren(root);
-  const resizeObserver = new ResizeObserver(fit);
+  let lastWidth=0;
+  const resizeObserver = new ResizeObserver(()=>{
+    if(viewport.clientWidth!==lastWidth) fit();
+    else stack?.schedule();
+  });
   resizeObserver.observe(viewport);
   function fit(){
-    if (!doc || !viewport.clientWidth) return;
+    if (!stack || !viewport.clientWidth) return;
+    lastWidth=viewport.clientWidth;
     const width = Math.min(850,viewport.clientWidth - (viewport.clientWidth<520 ? 24 : 58));
-    sheet.style.width = Math.max(80,width*zoom/100)+'px';
-    sheet.style.aspectRatio = doc.width+'/'+doc.height;
+    stack.resize(Math.max(80,width*zoom/100));
   }
   function scale(delta) {
     zoom=clamp(zoom+delta,50,225);
@@ -268,25 +270,28 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     const disabled = !doc || busy;
     panel.inert=busy;
     preview.disabled=disabled || !!previewRequest || !pageDirty();
-    for(const btn of [textBtn,imageBtn,signBtn,fieldBtn,save,pageInput]) btn.disabled=disabled;
-    prev.disabled=disabled || page===0; next.disabled=disabled || page>=doc.pages-1;
+    for(const btn of [textBtn,imageBtn,signBtn,fieldBtn]) btn.disabled=disabled;
+    const locked=!stack || busy;
+    save.disabled=pageInput.disabled=layout.disabled=locked;
+    prev.disabled=locked || page===0; next.disabled=locked || page>=stack.slots.length-1;
     undo.disabled=disabled || !undoStack.length; redo.disabled=disabled || !redoStack.length;
   }
-  const keyFor = id => 'original:'+page+':'+id;
-  function original(key) { return originals.get(key); }
-  function current(key,state=changes) {
+  function original(key) { return doc.originals.get(key); }
+  function current(key,state=changes,view=doc) {
     const patch=state.get(key);
     if(patch?.action==='delete') return null;
-    const base=original(key);
+    const base=view.originals.get(key);
     return base || patch ? {...base,...patch} : null;
   }
-  function keys() {
+  function keys(view=doc) {
+    const {originals,baked,index:page}=view;
     const set=new Set(originals.keys());
     for(const [key,patch] of changes) if(patch.page===page) set.add(key);
     for(const [key,patch] of baked) if(patch.page===page) set.add(key);
     return set;
   }
   function pageDirty() {
+    const baked=doc.baked;
     for(const [key,change] of changes) if(change.page===page && baked.get(key)!==change) return true;
     for(const [key,change] of baked) if(change.page===page && changes.get(key)!==change) return true;
     return false;
@@ -314,18 +319,23 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     syncButtons();
   }
   function revert(forward) {
-    const stack=forward?redoStack:undoStack;
-    if(!stack.length || busy) return;
+    const history=forward?redoStack:undoStack;
+    if(!history.length || busy) return;
     typingGroup=null; cancelPreview();
     const before=changes;
     (forward?undoStack:redoStack).push(before);
-    changes=stack.pop();
+    changes=history.pop();
     let destination=page;
     for(const k of new Set([...before.keys(),...changes.keys()])) {
       if(before.get(k)!==changes.get(k)) {destination=(changes.get(k)||before.get(k)).page;break;}
     }
-    selected=null;
-    if(destination!==page){loadPage(destination);return;}
+    select(null);
+    if(destination!==page){
+      const view=stack.slots[destination].view;
+      if(view?.originals) redraw(view);
+      loadPage(destination);
+      return;
+    }
     redraw(); renderPanel(); syncButtons();
   }
   // A text edit changes its natural bounds. Only a deliberate resize should stretch glyphs.
@@ -372,7 +382,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     const w = type==='image' ? Math.min(doc.width*.38,doc.height*.42*ratio) : doc.width*.36;
     const h = type==='image' ? w/ratio : Math.min(24,doc.height*.1);
     const key='added:'+(++sequence);
-    const paper=sheet.getBoundingClientRect(), view=viewport.getBoundingClientRect();
+    const paper=doc.sheet.getBoundingClientRect(), view=viewport.getBoundingClientRect();
     const middle=(Math.max(paper.top,view.top)+Math.min(paper.bottom,view.bottom))/2;
     const offset=((sequence-1)%5)*Math.min(18,h);
     const x=round(clamp((doc.width-w)/2+offset,0,doc.width-w));
@@ -382,11 +392,13 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     commit(key,added);
     if(type==='text') {const area=panel.querySelector('textarea'); area.focus();area.select();}
   }
-  async function requestPage(index,state,signal) {
+  async function requestPage(index,state,signal,batch) {
     const form=dataForm(); form.append('page',String(index));
     form.append('changes',JSON.stringify(payload(state,index)));
+    if(batch) form.append('batch',batch);
     const response=await post('/api/editor/page',form,signal);
     const data=await response.json();
+    if(batch==='metadata') return data.group;
     const image=await imageFrom(data.preview);
     image.className='pe-bitmap';
     image.alt='PDF sayfası'; image.draggable=false;
@@ -395,9 +407,9 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     return data;
   }
   function display(data) {
-    if(bitmap===data.image) return;
-    bitmap.replaceWith(data.image);
-    bitmap=data.image;
+    if(doc.bitmap===data.image) return;
+    doc.bitmap.replaceWith(data.image);
+    doc.bitmap=data.image;
   }
   // Keep interactive edits local. Render the final PDF appearance only on explicit preview.
   function cancelPreview() {
@@ -417,7 +429,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     try {
       const data=payload(snapshot,index).length ? await requestPage(index,snapshot,ctl.signal) : doc;
       if(ctl.signal.aborted || disposed || index!==page || gesture) return;
-      baked=snapshot;
+      doc.baked=new Map([...snapshot].filter(([,edit])=>edit.page===index));
       display(data);
       redraw();
       notify('');
@@ -431,56 +443,60 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
       }
     }
   }
-  async function originalPage(index,signal) {
-    let data=pages.get(index);
-    if(!data) {
-      data=await requestPage(index,new Map(),signal);
-      if(signal.aborted) return;
+  function activate(index,view) {
+    if(doc===view && page===index) return;
+    if(doc && selected) {
+      const previous=selected;
+      selected=null;
+      drawObject(previous);
     }
-    // Bound decoded image memory. Nothing persists beyond this editor instance.
-    pages.delete(index);
-    pages.set(index,data);
-    let bytes=0;
-    for(const [key,entry] of Array.from(pages).reverse()) {
-      bytes+=entry.image.naturalWidth*entry.image.naturalHeight*4;
-      if(key!==index && bytes>48*1024*1024) pages.delete(key);
-    }
-    while(pages.size>6) pages.delete(pages.keys().next().value);
-    return data;
+    cancelPreview();
+    typingGroup=null;
+    page=index;
+    doc=view?.originals ? view : null;
+    pageInput.value=String(index+1);
+    renderPanel();
+    syncButtons();
   }
-  let firstVisit=true;
-  async function loadPage(index) {
-    if(index<0 || (doc && index>=doc.pages)) return;
-    cancelPreview(); request?.abort(); typingGroup=null;
+  function loadPage(index) {
+    if(!busy && !gesture) stack?.goTo(index);
+  }
+  async function openDocument() {
+    request?.abort();
     const ctl=request=new AbortController();
-    doc=null; selected=null; gesture=null; page=index; baked=new Map();
-    sheet.hidden=true; overlays.replaceChildren(); panel.replaceChildren();
-    syncButtons(); if(!pages.has(index)) notify('Sayfa açılıyor…'); viewport.scrollTo(0,0);
+    panel.replaceChildren();
+    syncButtons();
+    notify('PDF açılıyor…');
     try {
-      const data=await originalPage(index,ctl.signal);
+      const initial=await requestPage(0,new Map(),ctl.signal,'open');
       if(ctl.signal.aborted || disposed) return;
-      doc=data; originals=new Map((data.objects || []).map(o=>[keyFor(o.id),o]));
-      display(data); sheet.hidden=false;
-      pageInput.value=String(index+1);pageInput.max=String(doc.pages);total.textContent='/ '+doc.pages;
-      fit(); redraw(); renderPanel(); syncButtons(); notify('');
-      if(firstVisit && mode==='sign') signature(root,(data,ratio)=>addItem('image',{data},ratio));
-      firstVisit=false;
+      stack=new PageStack(viewport,file,password,initial,{
+        activate,paint:redraw,
+        canSwitch:()=>!gesture && !busy && !root.querySelector('dialog[open]'),
+        fetchPage:(index,signal)=>requestPage(index,new Map(),signal),
+        fetchGroup:(index,signal)=>requestPage(index,new Map(),signal,'metadata')
+      });
+      pageInput.max=String(initial.pages);
+      total.textContent='/ '+initial.pages;
+      fit(); syncButtons(); notify('');
+      if(mode==='sign') signature(root,(data,ratio)=>addItem('image',{data},ratio));
     } catch(err) {
       if(ctl.signal.aborted || disposed) return;
       notify(err.message,true);
       const label=el('label','pe-label','PDF parolası (varsa)');
       const input=el('input'); input.type='password'; input.autocomplete='off'; input.value=password;
-      label.append(input); const retry=button('Yeniden dene',null,()=>{password=input.value;loadPage(index);});
+      label.append(input);
+      const retry=button('Yeniden dene',null,()=>{password=input.value;openDocument();});
       panel.replaceChildren(label,retry);
     }
   }
-  function redraw() {
-    if(!doc) return;
-    targets.clear(); covers.clear();
-    overlays.replaceChildren();
-    for(const key of keys()) drawObject(key);
+  function redraw(view=doc) {
+    if(!view) return;
+    view.targets.clear(); view.covers.clear();
+    view.overlays.replaceChildren();
+    for(const key of keys(view)) drawObject(key,view);
   }
-  function positionDraft(draft,item,base,size) {
+  function positionDraft(draft,item,base,size,doc) {
     const sx=item.type==='text' ? item.w/(item.naturalW || base?.w || item.w) : 1;
     const sy=item.type==='text' ? item.h/(item.naturalH || base?.h || item.h) : 1;
     const baseline=base?.baseline!==undefined ? base.baseline*size/base.size : Math.min(size,(item.naturalH || item.h)*.85);
@@ -488,13 +504,14 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     draft.style.left=((base?.originX || 0)*sx)/doc.width*100+'cqw';
     draft.style.transform='scale('+sx+','+sy+') rotate('+(base?.angle || 0)+'deg)';
   }
-  function drawObject(key) {
-    const item=gesture?.key===key ? gesture.live : current(key);
-    const prior=current(key,baked);
+  function drawObject(key,view=doc) {
+    const {targets,covers,baked,overlays,bitmap}=view;
+    const item=gesture?.key===key ? gesture.live : current(key,changes,view);
+    const prior=current(key,baked,view);
     const dirty=changes.get(key)!==baked.get(key) || gesture?.key===key && gesture.moved;
     if(dirty && prior && !covers.has(key)) {
       const cover=el('div','pe-cover');
-      coords(cover,prior,doc);
+      coords(cover,prior,view);
       overlays.prepend(cover);
       covers.set(key,cover);
     } else if(!dirty || !prior) {
@@ -516,7 +533,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
       targets.set(key,target); overlays.append(target);
     }
     target.setAttribute('aria-label',kinds[item.type]+(item.text ? ' · '+item.text : ''));
-    coords(target,item,doc);
+    coords(target,item,view);
     target.classList.toggle('pe-selected',selected===key);
     target.replaceChildren();
     if(dirty) {
@@ -527,21 +544,21 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
                 (item.type==='text' && item.text===prior.text && item.size===prior.size && item.color===prior.color))) {
         // Copy only the selected pixels. A full-page data URL per element makes dragging expensive.
         const tile=el('canvas','pe-tile');
-        const sx=bitmap.naturalWidth/doc.width, sy=bitmap.naturalHeight/doc.height;
+        const sx=(bitmap.naturalWidth || bitmap.width)/view.width, sy=(bitmap.naturalHeight || bitmap.height)/view.height;
         tile.width=Math.max(1,Math.ceil(prior.w*sx));
         tile.height=Math.max(1,Math.ceil(prior.h*sy));
         tile.getContext('2d').drawImage(bitmap,prior.x*sx,prior.y*sy,prior.w*sx,prior.h*sy,0,0,tile.width,tile.height);
         target.append(tile);
       } else if(item.type==='text' || item.type==='field') {
         const draft=el('span','pe-draft-text',item.text || '');
-        const base=original(key);
+        const base=view.originals.get(key);
         const size=item.size || Math.min(13,item.h*.75);
-        draft.style.fontSize=size/doc.width*100+'cqw';
+        draft.style.fontSize=size/view.width*100+'cqw';
         draft.style.color=item.color || '#182923';
         draft.style.fontFamily=base?.family || 'Arial, sans-serif';
         draft.style.fontWeight=base?.bold ? 'bold' : 'normal';
         draft.style.fontStyle=base?.italic ? 'italic' : 'normal';
-        positionDraft(draft,item,base,size);
+        positionDraft(draft,item,base,size,view);
         target.append(draft);
       }
     }
@@ -558,8 +575,16 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     renderPanel();
   }
   // Keep pointer capture on the stable sheet as selected-object overlays are redrawn.
-  sheet.addEventListener('pointerdown',e=>{
-    if(!doc || busy || e.button!==0 || gesture) return;
+  function focusSheet(node) {
+    const sheet=node.closest('.pe-sheet');
+    if(!sheet || !stack || busy || gesture) return false;
+    const index=Number(sheet.dataset.page);
+    if(!stack.slots[index].view?.originals) return false;
+    stack.activate(index);
+    return true;
+  }
+  viewport.addEventListener('pointerdown',e=>{
+    if(e.button!==0 || !focusSheet(e.target)) return;
     const target=e.target.closest('.pe-target');
     if(!target){ select(null); return;}
     const key=target.dataset.key, item=current(key);
@@ -568,19 +593,18 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     if(e.pointerType==='touch' && selected!==key) return;
     select(key);
     gesture={key,resize,start:item,live:{...item},px:e.clientX,py:e.clientY,id:e.pointerId};
-    sheet.setPointerCapture(e.pointerId); e.preventDefault();
-    sheet.focus({preventScroll:true});
+    viewport.setPointerCapture(e.pointerId); e.preventDefault();
+    doc.sheet.focus({preventScroll:true});
   });
   // A first tap selects. A swipe over unselected text scrolls the document.
-  sheet.addEventListener('click',e=>{
-    if(busy || !doc) return;
+  viewport.addEventListener('click',e=>{
+    if(!focusSheet(e.target)) return;
     const target=e.target.closest('.pe-target');
     if(target) select(target.dataset.key);
   });
-  sheet.tabIndex=-1;
-  sheet.addEventListener('pointermove',e=>{
+  viewport.addEventListener('pointermove',e=>{
     if(!gesture || gesture.id!==e.pointerId) return;
-    const g=gesture, r=sheet.getBoundingClientRect();
+    const g=gesture, r=doc.sheet.getBoundingClientRect();
     const dx=(e.clientX-g.px)*doc.width/r.width, dy=(e.clientY-g.py)*doc.height/r.height;
     if(Math.abs(e.clientX-g.px)+Math.abs(e.clientY-g.py)<3 && !g.moved) return;
     if(!g.moved) {
@@ -595,26 +619,27 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
       g.live.x=round(clamp(g.start.x+dx,0,doc.width-g.start.w));
       g.live.y=round(clamp(g.start.y+dy,0,doc.height-g.start.h));
     }
-    const target=targets.get(g.key);
+    const target=doc.targets.get(g.key);
     if(target) {
       coords(target,g.live,doc);
       const draft=target.querySelector('.pe-draft-text');
       if(g.resize && draft && g.live.type==='text') {
-        positionDraft(draft,g.live,original(g.key),g.live.size);
+        positionDraft(draft,g.live,original(g.key),g.live.size,doc);
       }
     }
   });
   function endGesture(e,canceled) {
     if(!gesture || e.pointerId!==gesture.id) return;
     const g=gesture;gesture=null;
-    if(sheet.hasPointerCapture(e.pointerId)) sheet.releasePointerCapture(e.pointerId);
+    if(viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId);
+    stack.schedule();
     if(!g.moved) return;
     const before=changes;
     if(!canceled) update(g.key,g.resize?{w:g.live.w,h:g.live.h}:{x:g.live.x,y:g.live.y},true);
     if(before===changes) {drawObject(g.key); syncButtons();}
   }
-  sheet.addEventListener('pointerup',e=>endGesture(e,false));
-  sheet.addEventListener('pointercancel',e=>endGesture(e,true));
+  viewport.addEventListener('pointerup',e=>endGesture(e,false));
+  viewport.addEventListener('pointercancel',e=>endGesture(e,true));
   function itemLabel(item,index) {
     const name=item.text || item.name;
     return kinds[item.type]+' '+index+(name ? ' · '+name.slice(0,65) : '');
@@ -638,7 +663,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     choice.value=selected||'';
     choice.addEventListener('change',()=>{
       select(choice.value||null);
-      overlays.querySelector('.pe-selected')?.scrollIntoView({block:'nearest',inline:'nearest'});
+      doc.overlays.querySelector('.pe-selected')?.scrollIntoView({block:'nearest',inline:'nearest'});
     });
     panel.append(choice);
     const item=selected && current(selected);
@@ -668,6 +693,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
       });
       input.addEventListener('blur',()=>{
         typingGroup=null;
+        if(!doc || selected!==key) return;
         const latest=current(key);
         if(latest) input.value=latest[property]??'';
       });
@@ -698,7 +724,7 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     }
     const target=e.target.closest('.pe-target');
     if(target && ['Enter',' '].includes(e.key)){
-      e.preventDefault();select(target.dataset.key);sheet.focus();return;
+      e.preventDefault();if(focusSheet(target)){select(target.dataset.key);doc.sheet.focus({preventScroll:true});}return;
     }
     if(!selected) return;
     if(e.key==='Delete'|| e.key==='Backspace'){e.preventDefault();remove();return;}
@@ -706,11 +732,11 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
     const delta=vectors[e.key], item=current(selected);
     if(delta && item) {
       const step=e.shiftKey?10:1;e.preventDefault();
-      update(selected,{x:item.x+step*delta[0],y:item.y+step*delta[1]},true);sheet.focus({preventScroll:true});
+      update(selected,{x:item.x+step*delta[0],y:item.y+step*delta[1]},true);doc.sheet.focus({preventScroll:true});
     }
   });
   async function download() {
-    if(!doc || busy) return;
+    if(!stack || busy) return;
     cancelPreview();request?.abort();
     busy=true;syncButtons();notify('PDF hazırlanıyor…');
     saveRequest=new AbortController();
@@ -728,9 +754,9 @@ export function openPdfEditor(container, file, mode='edit', options={}) {
       lastDownload=snapshot;
       notify('PDF hazır. İndirme başlatıldı.');
     }catch(err){if(!disposed) notify(err.message,true);}
-    finally{busy=false;if(!disposed) syncButtons();}
+    finally{busy=false;if(!disposed) {syncButtons();stack.schedule();}}
   }
-  loadPage(0);
+  openDocument();
   return {dispose,close:closeEditor};
 }
 

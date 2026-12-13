@@ -21,6 +21,7 @@ jobs:
         run: |
           node --check web/download.js
           node --check web/app.js
+          node --check web/pages.js
           node --check web/editor.js
           node --check web/account.js
   deploy:

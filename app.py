@@ -47,7 +47,7 @@ def headers(response):
     response.headers["Cache-Control"] = "no-store" if request.path.startswith("/api/") else "no-cache"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; "
+        "img-src 'self' data: blob:; font-src 'self' blob: data:; worker-src 'self'; media-src 'self' blob:; connect-src 'self'; "
         "frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     )
     return response

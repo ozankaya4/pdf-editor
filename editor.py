@@ -264,6 +264,27 @@ def apply_edits(page, objects, changes, folder):
             raise ValueError("Desteklenmeyen nesne türü.")
 
 
+def page_inventory(doc, index, objects):
+    """Batch edit handles for nearby pages, without rasterizing those pages."""
+    group = {}
+    count = 0
+    start = max(0, index - 2)
+    # Prioritize the requested page, then both directions around the viewport.
+    order = [index, *range(index - 1, start - 1, -1), *range(index + 1, min(start + 16, len(doc)))]
+    for n in order:
+        if n == index:
+            items = objects
+        else:
+            neighbor = doc[n]
+            neighbor.remove_rotation()
+            items = inventory(neighbor)
+        group[n] = [entry[0] for entry in items.values()]
+        count += len(items)
+        if count >= 3500:
+            break
+    return group
+
+
 def editor_result(tool, path, options, directory):
     with open_pdf(path, options.get("password","")) as doc:
         changes = options.get("changes", [])
@@ -278,6 +299,14 @@ def editor_result(tool, path, options, directory):
             page = doc[index]
             page.remove_rotation()
             objects = inventory(page)
+            if options.get("batch") == "metadata":
+                return {"group": page_inventory(doc, index, objects)}
+            extra = {}
+            if options.get("batch") == "open":
+                extra["layout"] = [[p.rect.width, p.rect.height] for p in doc]
+                extra["group"] = page_inventory(doc, index, objects)
+                # The first page already has its object list in the normal response.
+                del extra["group"][index]
             if grouped[index]:
                 apply_edits(page, objects, grouped[index], directory)
                 page = doc.reload_page(page)
@@ -285,7 +314,7 @@ def editor_result(tool, path, options, directory):
             pix = page.get_pixmap(matrix=pdf.Matrix(scale,scale), alpha=False)
             preview = "data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode()
             return dict(pages=len(doc), width=page.rect.width, height=page.rect.height, preview=preview,
-                        objects=[item[0] for item in objects.values()])
+                        objects=[item[0] for item in objects.values()], **extra)
         for index, changes_on_page in grouped.items():
             page = doc[index]
             page.remove_rotation()

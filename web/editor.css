@@ -99,3 +99,16 @@
 @media (pointer: coarse) {
   .pe-target:not(.pe-selected) { touch-action: pan-x pan-y pinch-zoom; }
 }
+.pe-viewport { position: relative; overflow-anchor: none; --sheet-width: 850px; }
+.pe-sheet { width: var(--sheet-width); margin-bottom: 16px; touch-action: pan-x pan-y pinch-zoom; }
+.pe-sheet:last-child { margin-bottom: 0; }
+.pe-sheet:empty::before { content: attr(aria-label); position: absolute; inset: 0; display: grid; place-items: center; color: #63786d; font-size: .88rem; }
+.pe-retry { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 4; }
+.pe-layout { min-width: 0; border: 1px solid #d6ded7; background: white; color: #263d31; font: inherit; font-size: .86rem; border-radius: 7px; padding: 5px 8px; }
+@media (max-width: 490px) {
+  .pe-page-bar { gap: 5px; }
+  .pe-navigator { gap: 3px; }
+  .pe-navigator:first-child > span:first-of-type { display: none; }
+  .pe-page-input { width: 35px; }
+  .pe-layout { font-size: .8rem; padding-inline: 4px; }
+}

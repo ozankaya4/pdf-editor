@@ -96,6 +96,36 @@ class ToolsTest(unittest.TestCase):
         self.assertIn("/Btn", [f["/FT"] for f in fields.values()])
         self.assertEqual(len(pdf.open(stream=self.post("scan", files=[(self.png,"image.png")]*2))),2)
 
+    def test_continuous_layout_and_edit_targets(self):
+        with pdf.open() as document:
+            for i in range(21):
+                page = document.new_page(width=400, height=600)
+                page.insert_text((25, 50), f"Page {i}")
+                if i == 1:
+                    page.set_rotation(90)
+            source = document.tobytes()
+
+        def batch(kind, index):
+            with self.client.post("/api/editor/page", data={
+                "file": (io.BytesIO(source), "multi.pdf"), "page": index, "batch": kind
+            }) as response:
+                self.assertEqual(response.status_code, 200)
+                return response.json
+
+        initial = batch("open", 0)
+        self.assertEqual(len(initial["layout"]), 21)
+        self.assertEqual(initial["layout"][1], [600, 400])
+        self.assertEqual(initial["group"]["1"], self.edit("page", source=source, page=1)["objects"])
+        self.assertLessEqual(len(initial["group"]), 15)
+        remaining = batch("metadata", 19)
+        self.assertNotIn("preview", remaining)
+        obj = remaining["group"]["19"][0]
+        self.assertEqual(obj["text"], "Page 19")
+        output = self.edit("save", [{**obj, "page": 19, "action": "update", "text": "Edited"}], source)
+        with pdf.open(stream=output) as result:
+            self.assertIn("Edited", result[19].get_text())
+            self.assertIn("Page 20", result[20].get_text())
+
     def test_edit_and_signature(self):
         details = self.edit("page")
         self.assertEqual(details["pages"], 2)

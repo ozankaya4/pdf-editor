@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+for name in $(docker ps --filter label=net.ozankaya.pdf-editor=production --format '{{.Names}}'); do
+    docker exec -e PYTHONPATH=/app "$name" python /app/ops/cleanup.py
+done

@@ -1,0 +1,45 @@
+name: Test and deploy
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -t pdf-editor:test .
+      - name: Test PDF operations and conversions
+        run: docker run --rm --network none --read-only --tmpfs /tmp:rw,size=1g,mode=1777 pdf-editor:test python -m unittest discover -s tests -v
+      - name: Check browser scripts
+        run: |
+          node --check web/app.js
+          node --check web/editor.js
+          node --check web/account.js
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    concurrency:
+      group: pdf-editor-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Deploy tested revision
+        env:
+          KEY: ${{ secrets.PDF_DEPLOY_KEY }}
+          HOST_KEYS: ${{ secrets.PDF_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/pdf_deploy
+          chmod 600 ~/.ssh/pdf_deploy
+          printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i ~/.ssh/pdf_deploy ubuntu@pdf.ozankaya.net "$GITHUB_SHA"
+      - name: Verify public HTTPS
+        run: curl -fsS --retry 5 https://pdf.ozankaya.net/healthz | python -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"'

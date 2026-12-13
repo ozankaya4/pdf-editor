@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f9f6"><meta name="referrer" content="no-referrer">
+  <title>Hesabım · Forma</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/account.css">
+  <script type="module" src="/account.js"></script>
+</head>
+<body class="account-page">
+  <header class="account-header"><a href="/" class="brand"><img src="/favicon.svg" alt="">Forma</a><a href="/" class="return-link">PDF araçlarına dön</a></header>
+  <main id="account-main">
+    <h1 id="account-title">Hesabım</h1>
+    <p id="account-status" role="status" aria-live="polite">Hesap bilgileri yükleniyor…</p>
+    <section id="auth-box" class="account-card" hidden>
+      <h2>Giriş yap</h2>
+      <form id="login-form" class="account-form">
+        <label class="field">Kullanıcı adı<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label class="field">Parola<input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="primary">Giriş yap</button>
+      </form>
+    </section>
+    <section id="profile" class="account-card" hidden>
+      <div class="profile-row"><div class="profile-icon" aria-hidden="true"></div><div class="profile-name"><h2 id="display-name"></h2><p id="membership" class="note"></p></div></div>
+      <div class="account-actions"><a id="admin-link" class="secondary" href="/admin" hidden>Yönetim paneli</a><button id="logout" class="secondary" type="button">Çıkış yap</button></div>
+      <details id="password-editor"><summary>Parolayı değiştir</summary>
+        <form id="password-form" class="account-form">
+          <input name="username" type="text" autocomplete="username" class="autofill-name" tabindex="-1" aria-hidden="true">
+          <label class="field">Mevcut parola<input type="password" name="old_password" autocomplete="current-password" required></label>
+          <label class="field">Yeni parola<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+          <button class="primary">Parolayı güncelle</button>
+        </form>
+      </details>
+    </section>
+    <section id="admin-box" hidden>
+      <div class="account-card">
+        <h2>Kullanıcı oluştur</h2>
+        <form id="create-form" class="account-form">
+          <label class="field">Kullanıcı adı<input name="name" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="40" required><small>3–40 karakter. Harf, rakam, nokta, alt çizgi ve kısa çizgi kullanabilirsiniz.</small></label>
+          <label class="field">İlk parola<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small>12–128 karakter.</small></label>
+          <button class="primary">Kullanıcı oluştur</button>
+        </form>
+      </div>
+      <div class="account-card"><div class="card-title"><h2>Kullanıcılar</h2><span id="user-count" class="note"></span></div><ul id="users" class="member-list"></ul></div>
+    </section>
+  </main>
+</body>
+</html>

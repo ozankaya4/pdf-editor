@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 022
+root=/opt/pdf-editor
+exec 9>"$root/deploy.lock"
+flock -w 900 9
+cd "$root/repo"
+git fetch --quiet origin main
+revision=$(git rev-parse origin/main)
+requested=${SSH_ORIGINAL_COMMAND:-$revision}
+[[ $requested =~ ^[0-9a-f]{40}$ ]] || exit 2
+if [[ $requested != "$revision" ]]; then
+    echo "A newer main revision already exists."
+    exit 0
+fi
+git checkout -q --detach "$revision"
+tag="pdf-editor:${revision:0:12}"
+name="pdf-editor-${revision:0:12}"
+run="$root/run-${revision:0:12}"
+old=$(readlink "$root/live" || true)
+if [[ $old == "$run" ]] && sudo -u www-data curl -fsS --unix-socket "$run/app.sock" http://localhost/healthz; then exit 0; fi
+docker build -t "$tag" .
+sudo install -d -o 65534 -g www-data -m 2775 "$run" "$run/worker"
+sudo install -d -o 65534 -g www-data -m 0700 "$root/access"
+common=(--restart unless-stopped --network none --read-only --cap-drop ALL --security-opt no-new-privileges
+        --label net.ozankaya.pdf-editor=production --pids-limit 144 --init --cpu-shares 512
+        --log-driver none --user 65534:33 -e PDF_REVISION="$revision")
+for candidate in "$name" "$name-worker"; do
+    if docker container inspect "$candidate" >/dev/null 2>&1; then docker rm -f "$candidate" >/dev/null; fi
+done
+docker run -d --name "$name-worker" "${common[@]}" --memory 1600m --memory-swap 1600m \
+    --cpus 1.6 --tmpfs /tmp:rw,nosuid,nodev,size=650m,mode=1777 -v "$run/worker:/run/pdf:rw" "$tag" >/dev/null
+docker run -d --name "$name" "${common[@]}" --memory 650m --memory-swap 650m --cpus 0.8 \
+    --tmpfs /tmp:rw,nosuid,nodev,size=400m,mode=1777 -v "$run:/run/pdf:rw" -v "$root/access:/var/lib/forma:rw" \
+    -e PDF_DATABASE=/var/lib/forma/access.db -e PDF_WORKER_SOCKET=/run/pdf/worker/app.sock "$tag" >/dev/null
+ready=false
+for attempt in {1..45}; do
+    if sudo -u www-data curl -fsS --max-time 2 --unix-socket "$run/app.sock" http://localhost/healthz 2>/dev/null | grep -q "$revision" &&
+       sudo -u www-data curl -fsS --max-time 2 --unix-socket "$run/worker/app.sock" http://localhost/healthz 2>/dev/null | grep -q "$revision"; then
+        ready=true
+        break
+    fi
+    sleep 1
+done
+if [[ $ready != true ]]; then
+    docker logs --tail 30 "$name"
+    docker logs --tail 30 "$name-worker"
+    docker rm -f "$name" "$name-worker" >/dev/null
+    exit 1
+fi
+ln -sfn "$run" "$root/live.next"
+mv -Tf "$root/live.next" "$root/live"
+if [[ $old == "$root"/run-* && $old != "$run" ]]; then
+    previous="pdf-editor-${old##*/run-}"
+    docker stop -t 310 "$previous" "$previous-worker" >/dev/null && docker rm "$previous" "$previous-worker" >/dev/null
+    sudo rmdir "$old/worker" "$old" || true
+    docker image rm "pdf-editor:${old##*/run-}" >/dev/null || true
+fi
+echo "Published $revision"

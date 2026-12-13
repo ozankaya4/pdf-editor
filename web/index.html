@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f9f6">
+  <meta name="description" content="PDF dosyalarınızı düzenleyin, birleştirin, dönüştürün ve imzalayın.">
+  <title>Forma · PDF araçları</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/editor.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main-content">İçeriğe geç</a>
+  <div class="shell">
+    <aside class="rail" id="rail">
+      <a href="/" class="brand" aria-label="Forma ana sayfa"><img src="/favicon.svg" alt="">Forma</a>
+      <div class="rail-content"><div class="rail-label">Çalışma alanı</div><nav id="categories" aria-label="Araç kategorileri"></nav></div>
+      <div class="rail-foot"><a href="/source" class="source-link"><span data-icon="html"></span>Kaynak kodu</a><span class="domain"><span data-icon="globe"></span>pdf.ozankaya.net</span></div>
+    </aside>
+    <button class="rail-shade" id="rail-shade" aria-label="Menüyü kapat" hidden></button>
+    <div class="workspace">
+      <header class="topbar">
+        <button class="icon-button menu-toggle" id="menu-toggle" aria-label="Kategorileri aç" aria-expanded="false" aria-controls="rail" data-icon="menu"></button>
+        <a href="/" class="mobile-brand" aria-label="Forma ana sayfa"><img src="/favicon.svg" alt="">Forma</a>
+        <div class="breadcrumb"><span data-icon="workspace"></span><span>Çalışma alanı</span><span class="crumb-slash">/</span><strong id="crumb">Tüm araçlar</strong></div>
+        <div class="searchbox"><span data-icon="search"></span><input id="search" type="search" aria-label="Araç ara" placeholder="Araç ara…" autocomplete="off"><kbd id="shortcut">⌘ K</kbd></div>
+        <a class="account-shortcut" href="/hesap" aria-label="Hesabım"><span data-icon="account"></span><span>Hesabım</span></a>
+      </header>
+      <main id="main-content" tabindex="-1">
+        <div class="page-head"><h1 id="page-title">PDF araçları</h1></div>
+        <section class="hero" id="hero" aria-labelledby="hero-title">
+          <div class="hero-content"><span class="hero-symbol" data-icon="edit"></span><h2 id="hero-title">PDF düzenleyici</h2><p>Metinleri ve görselleri doğrudan sayfa üzerinde düzenleyin.</p><button class="hero-btn" id="open-editor"><span data-icon="folder"></span>PDF aç</button></div>
+          <svg class="hero-art" viewBox="0 0 400 236" aria-hidden="true">
+            <defs>
+              <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#c3ecce" opacity=".17"/></pattern>
+              <linearGradient id="artfade"><stop offset="0" stop-color="white" stop-opacity="0"/><stop offset=".24" stop-color="white"/></linearGradient>
+              <mask id="dotmask"><rect width="400" height="236" fill="url(#artfade)"/></mask>
+              <linearGradient id="paper" x2="0.6" y2="1"><stop stop-color="#fbfff8"/><stop offset="1" stop-color="#eaf3e5"/></linearGradient>
+            </defs>
+            <rect width="400" height="236" fill="url(#dots)" mask="url(#dotmask)"/>
+            <g transform="translate(134 27) rotate(10 85 95)">
+              <rect x="10" y="12" width="143" height="179" rx="5" fill="#082f27" opacity=".4"/>
+              <rect x="4" y="7" width="143" height="179" rx="5" fill="#a8cbb6"/>
+              <rect width="143" height="179" rx="5" fill="url(#paper)"/>
+              <g fill="#486a58"><rect x="17" y="22" width="77" height="6" rx="3"/><rect x="17" y="35" width="49" height="4" rx="2" opacity=".5"/></g>
+              <g fill="#b6c8b9"><rect x="17" y="130" width="108" height="3" rx="1.5"/><rect x="17" y="139" width="99" height="3" rx="1.5"/><rect x="17" y="148" width="66" height="3" rx="1.5"/></g>
+              <rect x="17" y="52" width="108" height="66" rx="2" fill="#c0d9c8"/>
+              <circle cx="99" cy="68" r="8" fill="#e7f4c4"/>
+              <path d="M17 102 49 72l24 23 14-12 38 29v6H17z" fill="#82af93"/><path d="m17 110 25-21 22 18 18-13 43 21v3H17z" fill="#64967c"/>
+              <g fill="#f7fff6" stroke="#337d57" stroke-width="1.4"><rect x="15" y="50" width="112" height="70" fill="none"/><rect x="12.5" y="47.5" width="5" height="5"/><rect x="124.5" y="47.5" width="5" height="5"/><rect x="12.5" y="117.5" width="5" height="5"/><rect x="124.5" y="117.5" width="5" height="5"/></g>
+            </g>
+            <g transform="translate(261 140) rotate(-6)"><path d="m0 0 6 25 5-8 8 12 5-3-8-12 10-1z" fill="#c4efa9" stroke="#1b513d" stroke-linejoin="round" stroke-width="2"/></g>
+            <g transform="translate(80 71) rotate(-7)"><rect x="1" y="4" width="33" height="33" rx="8" fill="#133d30" opacity=".25"/><rect width="33" height="33" rx="8" fill="#e4f2c7"/><path d="M9 11v-2h15v2m-7.5-2v15m-4 0h8" fill="none" stroke="#346346" stroke-width="2.3" stroke-linecap="round"/></g>
+          </svg>
+        </section>
+        <section class="catalog" aria-labelledby="catalog-heading">
+          <div class="section-head"><h2 id="catalog-heading">Tüm araçlar</h2><span id="tool-count"></span></div>
+          <div class="tools" id="tools"></div>
+          <div class="empty" id="empty" hidden><span data-icon="search"></span><p>Eşleşen araç bulunamadı.</p><button id="clear-search" class="secondary">Aramayı temizle</button></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <dialog id="tool-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-head"><div id="dialog-icon" class="tile-icon"></div><div class="dialog-title"><h2 id="dialog-title"></h2><p id="dialog-caption"></p></div><button class="icon-button close-dialog" id="dialog-close" aria-label="Kapat" data-icon="close"></button></div>
+      <form id="tool-form">
+        <div id="direction"></div>
+        <button type="button" id="dropzone" class="dropzone"><span class="upload-symbol" data-icon="upload"></span><strong id="choose-label">Dosya seç</strong><span id="choose-caption"></span></button>
+        <input type="file" id="file-input" hidden>
+        <p id="upload-limit" class="upload-limit" hidden></p>
+        <div id="scan-actions" hidden><button id="camera-open" type="button" class="secondary"><span data-icon="camera"></span>Kamerayı aç</button><input type="file" id="camera-input" accept="image/*" capture="environment" hidden></div>
+        <div id="camera-view" hidden><video muted playsinline autoplay></video><div class="camera-controls"><button type="button" id="camera-capture" class="primary">Sayfayı çek</button><button type="button" id="camera-stop" class="secondary">Kapat</button></div></div>
+        <ol id="file-list"></ol>
+        <div id="fields"></div>
+        <p id="form-status" role="status" aria-live="polite" hidden></p>
+        <div class="form-foot"><button type="button" class="secondary" id="cancel">Kapat</button><button class="primary" type="submit" id="submit"></button></div>
+      </form>
+      <div id="compare-view" hidden></div>
+    </div>
+  </dialog>
+</body>
+</html>

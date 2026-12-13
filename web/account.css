@@ -1,0 +1,30 @@
+.account-header{height:70px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#fff;padding:0 clamp(18px,5vw,72px)}
+.account-header .brand{padding:0;height:auto;font-size:1.55rem;gap:8px}
+.account-header .brand img{width:31px;height:31px}
+.return-link,.account-actions a{color:var(--forest);font-weight:550;font-size:.82rem;text-underline-offset:3px}
+#account-main{max-width:650px;padding:44px 18px 60px}
+#account-title{margin:0 0 23px;font-size:clamp(2rem,5vw,2.6rem);font-weight:615;letter-spacing:-.045em;color:#1d3226}
+.account-card{margin-bottom:15px;padding:24px;background:white;border:1px solid var(--border);border-radius:13px;box-shadow:0 1px 3px #27342008}
+.account-form{display:grid;gap:15px}
+.account-form .primary{justify-self:start}
+.account-card h2{margin:0;font-weight:620;font-size:1.16rem;letter-spacing:-.035em}
+#account-status{margin:0 0 17px;padding:11px 13px;background:#e6f0e3;border:1px solid #d5e2d2;border-radius:8px;color:#36583c;font-size:.86rem;line-height:1.45}
+#account-status.error{background:#faede8;border-color:#eaccc2;color:#7c3a27}
+.account-card>h2+.account-form{margin-top:18px}
+.profile-row,.card-title,.member-list li,.account-actions{display:flex;align-items:center;gap:10px}
+.profile-icon{width:43px;height:43px;border-radius:11px;background:#e2efdf;color:var(--forest);display:grid;place-items:center;font-weight:640;font-size:1.15rem}
+.profile-name{min-width:0}.profile-name h2{overflow-wrap:anywhere}.profile-name .note{margin-top:4px}
+.account-actions{flex-wrap:wrap;margin:15px 0}
+.account-actions a{text-decoration:none}
+#password-editor{border-top:1px solid var(--border);padding-top:14px}
+#password-editor summary{cursor:pointer;font-size:.84rem;font-weight:540;color:#36563e}
+#password-editor .account-form{margin-top:15px}
+.autofill-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+.card-title{justify-content:space-between}
+.member-list{list-style:none;padding:0;margin:12px 0 0}
+.member-list li{padding:10px 0;border-top:1px solid #e5e9e2;min-height:42px;font-size:.85rem}
+.member-list li>span{min-width:0;overflow-wrap:anywhere;flex:1}
+.member-list li small{font-size:.73rem;color:var(--muted)}
+.member-list .list-empty{color:var(--muted);font-size:.8rem}
+.member-list button{padding:7px 9px;min-height:29px;font-size:.76rem}
+@media(max-width:560px){#account-main{padding-top:29px}.account-header{height:60px}.account-card{padding:17px}.return-link{font-size:.77rem}}

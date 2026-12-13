@@ -29,8 +29,8 @@ for candidate in "$name" "$name-worker"; do
     if docker container inspect "$candidate" >/dev/null 2>&1; then docker rm -f "$candidate" >/dev/null; fi
 done
 docker run -d --name "$name-worker" "${common[@]}" --memory 1600m --memory-swap 1600m \
-    --cpus 1.6 --tmpfs /tmp:rw,nosuid,nodev,size=650m,mode=1777 -v "$run/worker:/run/pdf:rw" "$tag" >/dev/null
-docker run -d --name "$name" "${common[@]}" --memory 650m --memory-swap 650m --cpus 0.8 \
+    --cpus 0.85 --tmpfs /tmp:rw,nosuid,nodev,size=650m,mode=1777 -v "$run/worker:/run/pdf:rw" "$tag" >/dev/null
+docker run -d --name "$name" "${common[@]}" --memory 650m --memory-swap 650m --cpus 0.45 \
     --tmpfs /tmp:rw,nosuid,nodev,size=400m,mode=1777 -v "$run:/run/pdf:rw" -v "$root/access:/var/lib/forma:rw" \
     -e PDF_DATABASE=/var/lib/forma/access.db -e PDF_WORKER_SOCKET=/run/pdf/worker/app.sock "$tag" >/dev/null
 ready=false

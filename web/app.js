@@ -93,15 +93,22 @@ async function updateAccount() {
     const response=await fetch('/api/account');
     if(!response.ok)return;
     account=await response.json();
-    const row=$('#upload-limit'), limits=account.limits;
-    if(!limits)return;
-    const amount=limits.documents_per_hour;
-    const max=Number.isFinite(limits.mb)?limits.mb+' MB':'';
-    const quota=amount===null?'Saatlik belge sınırı yok':('Saatte '+amount+' belge');
-    row.replaceChildren(document.createTextNode([account.user?.name||'Misafir', quota, max].filter(Boolean).join(' · ')));
-    if(!account.user){const link=el('a','','Giriş yap');link.href='/hesap';row.append(link);}
-    row.hidden=false;
+    renderLimits();
   } catch { /* The catalog stays usable while account information is unavailable. */ }
+}
+function renderLimits() {
+  const limits=account?.limits;
+  if(!limits)return;
+  const row=$('#upload-limit'), amount=limits.documents_per_hour;
+  const max=Number.isFinite(limits.mb)?limits.mb+' MB':'';
+  const quota=amount===null?'Saatlik belge sınırı yok':('Saatte '+amount+' belge');
+  row.replaceChildren(document.createTextNode([account.user?.name||'Misafir',quota,max].filter(Boolean).join(' · ')));
+  if(!account.user){
+    const multi=['compare','merge'].includes(selectedTool?.id);
+    const link=el('a','',multi?'İki farklı belge için giriş yapın':'Giriş yap');
+    link.href='/hesap';row.append(link);
+  }
+  row.hidden=false;
 }
 updateAccount();
 window.addEventListener('pageshow',event=>{if(event.persisted)updateAccount();});
@@ -256,7 +263,7 @@ function openTool(tool,trigger) {
   $('#dialog-title').textContent=tool.title;$('#dialog-caption').textContent=tool.desc;
   $('#dialog-icon').className='tile-icon t-'+tool.tone;$('#dialog-icon').replaceChildren(icon(tool.symbol));
   $('#submit').textContent=tool.action;
-  renderDirection();loadFields(tool.id);renderFiles();configureInput();dialog.showModal();
+  renderDirection();loadFields(tool.id);renderFiles();configureInput();renderLimits();dialog.showModal();
 }
 $('#fields').addEventListener('input',clearResult);
 function stopCamera() {

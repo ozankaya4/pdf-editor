@@ -95,6 +95,7 @@ async function updateAccount() {
     const response=await fetch('/api/account');
     if(!response.ok)return;
     account=await response.json();
+    $('#guest-request').hidden=!!account.user;
     renderLimits();
   } catch { /* The catalog stays usable while account information is unavailable. */ }
 }

@@ -158,3 +158,6 @@ body:has(dialog[open]){overflow:hidden}
 .upload-limit{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:.72rem;color:#647264;margin:9px 1px 13px}
 .upload-limit a{color:var(--forest);text-underline-offset:2px}
 @media(max-width:700px){.account-shortcut>span:last-child{display:none}.account-shortcut{height:34px;width:34px;justify-content:center;padding:0}}
+.account-request{margin:0;font-size:.82rem;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.account-request a{display:inline-block;max-width:100%;color:var(--forest);font-weight:580;text-underline-offset:3px}
+#auth-box .account-request{margin-top:20px;padding-top:15px;border-top:1px solid var(--border)}
